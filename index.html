@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emoji Bulmaca</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Trebuchet MS",system-ui,sans-serif;background:#1d2a6b;color:#fff;text-align:center}
+main{max-width:720px;margin:auto;padding:20px}
+.emoji{background:#ffd23f;border-radius:24px;padding:28px 8px;font-size:clamp(56px,18vw,120px);margin:14px 0}
+input,button,select{font:inherit;font-size:20px;border:0;border-radius:12px;padding:14px;width:100%;margin:6px 0}
+button{background:#19c6b7;color:#08233a;font-weight:bold;cursor:pointer}
+ol{list-style-position:inside;padding:0;font-size:20px}
+li{background:#ffffff1c;margin:6px 0;padding:10px;border-radius:10px}
+.chip{display:inline-block;background:#ffffff26;padding:6px 14px;border-radius:20px;margin:4px}
+#qr{background:#fff;padding:14px;display:inline-block;border-radius:12px}
+.big{font-size:34px;font-weight:bold}
+</style>
+</head>
+<body>
+<main id="app">Yükleniyor…</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// 1) Firebase ayarlarını buraya yapıştır
+const firebaseConfig = {
+  apiKey: "AIzaSyBOzJfjvbtqn6ZX1wragxlVYFwNgAsHaYg",
+  authDomain: "muroshimaa-e1e7d.firebaseapp.com",
+  databaseURL: "https://muroshimaa-e1e7d-default-rtdb.firebaseio.com",
+  projectId: "muroshimaa-e1e7d",
+  appId: "1:995944380319:web:ec144297a874c52628efaa"
+};
+
+// 2) Sorular: [emoji, kabul edilen cevaplar (| ile ayır)]
+const HAVUZ = [
+["⛰️⛰️🎸", "Dağlar Dağlar", "🎵 Şarkı", "Şarkının adı ne?"],
+["🍅🌶️🍆", "Domates Biber Patlıcan", "🎵 Şarkı", "Şarkının adı ne?"],
+["🧒🤝🫏", "Arkadaşım Eşek", "🎵 Şarkı", "Şarkının adı ne?"],
+["🌹🩷👵", "Gülpembe", "🎵 Şarkı", "Şarkının adı ne?"],
+["🔄🌍⏳", "Dönence", "🎵 Şarkı", "Şarkının adı ne?"],
+["✍️📜🤝", "Yaz Dostum", "🎵 Şarkı", "Şarkının adı ne?"],
+["🟡👢🤵", "Sarı Çizmeli Mehmet Ağa", "🎵 Şarkı", "Şarkının adı ne?"],
+["🌿🍋☕", "Nane Limon Kabuğu", "🎵 Şarkı", "Şarkının adı ne?"],
+["🍯🐝🎶", "Bal Böceği", "🎵 Şarkı", "Şarkının adı ne?"],
+["🐦✈️🫂", "Alla Beni Pulla Beni", "🎵 Şarkı", "Şarkının adı ne?"],
+["💛🌷🌷", "Sarı Laleler", "🎵 Şarkı", "Şarkının adı ne?"],
+["💧🌧️💧", "Islak Islak", "🎵 Şarkı", "Şarkının adı ne?"],
+["🔧🚗👦", "Tamirci Çırağı", "🎵 Şarkı", "Şarkının adı ne?"],
+["🖼️👁️😢", "Resimdeki Gözyaşları", "🎵 Şarkı", "Şarkının adı ne?"],
+["🏡❤️🇹🇷", "Memleketim", "🎵 Şarkı", "Şarkının adı ne?"],
+["🫡❤️🇹🇷", "Ölürüm Türkiyem", "🎵 Şarkı", "Şarkının adı ne?"],
+["🤐❓❓", "Cevapsız Sorular", "🎵 Şarkı", "Şarkının adı ne?"],
+["☝️😔💭", "Bir Derdim Var", "🎵 Şarkı", "Şarkının adı ne?"],
+["❤️⛰️🌫️", "Gönül Dağı", "🎵 Şarkı", "Şarkının adı ne?"],
+["🚶🛤️🌙", "Uzun İnce Bir Yoldayım", "🎵 Şarkı", "Şarkının adı ne?"],
+["⚫🌱🪨", "Kara Toprak", "🎵 Şarkı", "Şarkının adı ne?"],
+["🏛️🍇🌳", "Ankara'nın Bağları", "🎵 Şarkı", "Şarkının adı ne?"],
+["💭🌹🤏", "Fikrimin İnce Gülü", "🎵 Şarkı", "Şarkının adı ne?"],
+["🕺⛵🌊", "Çökertme", "🎵 Şarkı", "Şarkının adı ne?"],
+["🌙🍃🎶", "Leylim Ley", "🎵 Şarkı", "Şarkının adı ne?"],
+["🔥🧱🛡️", "Güvenlik Duvarı|Firewall", "💻 Bilişim", "Hangi bilişim terimi?"],
+["☁️💻🌐", "Bulut Bilişim", "💻 Bilişim", "Hangi bilişim terimi?"],
+["🍪🌐💾", "Çerez|Cookie", "💻 Bilişim", "Hangi bilişim terimi?"],
+["🎣📧🔑", "Oltalama|Phishing", "💻 Bilişim", "Hangi bilişim terimi?"],
+["🐴🏛️💻", "Truva Atı|Trojan", "💻 Bilişim", "Hangi bilişim terimi?"],
+["🖥️🦠🤒", "Bilgisayar Virüsü|Virüs", "💻 Bilişim", "Hangi bilişim terimi?"],
+["🕸️📄🌐", "Web Sayfası", "💻 Bilişim", "Hangi bilişim terimi?"],
+["🛒🌐💳", "E-Ticaret", "💻 Bilişim", "Hangi bilişim terimi?"],
+["🧠🤖💡", "Yapay Zeka", "💻 Bilişim", "Hangi bilişim terimi?"],
+["📊⛏️💎", "Veri Madenciliği", "💻 Bilişim", "Hangi bilişim terimi?"],
+["🗃️💾📊", "Veri Tabanı", "💻 Bilişim", "Hangi bilişim terimi?"],
+["🐘📊📈", "Büyük Veri", "💻 Bilişim", "Hangi bilişim terimi?"],
+["🤔🌳🔀", "Karar Ağacı", "💻 Bilişim", "Hangi bilişim terimi?"],
+["💻✍️✅", "Dijital İmza|E-İmza", "💻 Bilişim", "Hangi bilişim terimi?"],
+["📝➡️🔐", "Şifreleme|Kriptografi", "💻 Bilişim", "Hangi bilişim terimi?"],
+["⌨️📜⚙️", "Algoritma|Kodlama", "💻 Bilişim", "Hangi bilişim terimi?"],
+["📶🏠🔓", "Kablosuz Ağ|Wifi|Wi-Fi", "💻 Bilişim", "Hangi bilişim terimi?"],
+["🗄️🌐⚡", "Sunucu|Server", "💻 Bilişim", "Hangi bilişim terimi?"],
+["🐛💻❌", "Yazılım Hatası|Bug|Hata", "💻 Bilişim", "Hangi bilişim terimi?"],
+["🔌💡🧠", "İşlemci|CPU", "💻 Bilişim", "Hangi bilişim terimi?"],
+["💾🔁🛟", "Yedekleme|Yedek", "💻 Bilişim", "Hangi bilişim terimi?"],
+["📱⬇️📦", "Uygulama|Mobil Uygulama", "💻 Bilişim", "Hangi bilişim terimi?"],
+["🔑🔤🙈", "Şifre|Parola", "💻 Bilişim", "Hangi bilişim terimi?"],
+["🕵️💻🔓", "Hacker|Bilgisayar Korsanı", "💻 Bilişim", "Hangi bilişim terimi?"],
+["⛓️🧱🪙", "Blok Zinciri|Blockchain", "💻 Bilişim", "Hangi bilişim terimi?"],
+["👑👥🧭", "Liderlik|Lider", "📈 Yönetim", "Hangi yönetim terimi?"],
+["🗺️📅🎯", "Planlama|Plan", "📈 Yönetim", "Hangi yönetim terimi?"],
+["🏢🌳👔", "Organizasyon|Örgütlenme", "📈 Yönetim", "Hangi yönetim terimi?"],
+["🔍✅📋", "Denetim|Kontrol", "📈 Yönetim", "Hangi yönetim terimi?"],
+["🔥🙋📈", "Motivasyon", "📈 Yönetim", "Hangi yönetim terimi?"],
+["💪😟🌈⚠️", "SWOT Analizi|SWOT", "📈 Yönetim", "Hangi yönetim terimi?"],
+["🎯🔭🌅", "Vizyon", "📈 Yönetim", "Hangi yönetim terimi?"],
+["🎯🚶📜", "Misyon", "📈 Yönetim", "Hangi yönetim terimi?"],
+["♟️🗺️🏆", "Strateji", "📈 Yönetim", "Hangi yönetim terimi?"],
+["👔👔🪜", "Hiyerarşi", "📈 Yönetim", "Hangi yönetim terimi?"],
+["📤👷✅", "Yetki Devri|Delegasyon", "📈 Yönetim", "Hangi yönetim terimi?"],
+["🧑‍💼🔎🤝", "İşe Alım", "📈 Yönetim", "Hangi yönetim terimi?"],
+["👨‍🏫📚👷", "Eğitim|Hizmet İçi Eğitim", "📈 Yönetim", "Hangi yönetim terimi?"],
+["⭐📏🧑‍💼", "Performans Değerlendirme", "📈 Yönetim", "Hangi yönetim terimi?"],
+["🤝🗣️💼", "Müzakere|Pazarlık", "📈 Yönetim", "Hangi yönetim terimi?"],
+["📣🛍️👀", "Pazarlama", "📈 Yönetim", "Hangi yönetim terimi?"],
+["💰📒➗", "Bütçe", "📈 Yönetim", "Hangi yönetim terimi?"],
+["⚠️🎲🛡️", "Risk Yönetimi|Risk", "📈 Yönetim", "Hangi yönetim terimi?"],
+["🚨🏢🧯", "Kriz Yönetimi|Kriz", "📈 Yönetim", "Hangi yönetim terimi?"],
+["🧑‍🤝‍🧑⚽🏆", "Takım Çalışması|Ekip Çalışması", "📈 Yönetim", "Hangi yönetim terimi?"],
+["💡🚀🆕", "İnovasyon|Yenilik", "📈 Yönetim", "Hangi yönetim terimi?"],
+["🧑‍💼💡💰", "Girişimcilik|Girişimci", "📈 Yönetim", "Hangi yönetim terimi?"],
+["📦🚚🔗", "Tedarik Zinciri|Lojistik", "📈 Yönetim", "Hangi yönetim terimi?"],
+["⚙️⏱️📈", "Verimlilik", "📈 Yönetim", "Hangi yönetim terimi?"],
+["🗣️↔️👂", "İletişim", "📈 Yönetim", "Hangi yönetim terimi?"],
+["🏠🕊️🌍", "sulh|barış", "🇹🇷 Atatürk'ün sözleri", "Yurtta sulh, cihanda ___"],
+["🧭🔬📚", "ilim|bilim", "🇹🇷 Atatürk'ün sözleri", "Hayatta en hakiki mürşit ___dir"],
+["👥🏛️👑", "millet", "🇹🇷 Atatürk'ün sözleri", "Egemenlik kayıtsız şartsız ___indir"],
+["😊🇹🇷🗣️", "Türk", "🇹🇷 Atatürk'ün sözleri", "Ne mutlu ___üm diyene"],
+["✈️☁️🔮", "gök|gökler", "🇹🇷 Atatürk'ün sözleri", "İstikbal ___lerdedir"],
+["🪖➡️🌊", "Akdeniz", "🇹🇷 Atatürk'ün sözleri", "Ordular! İlk hedefiniz ___dir, ileri!"],
+["🗽⚔️💀", "ölüm", "🇹🇷 Atatürk'ün sözleri", "Ya istiklal ya ___!"],
+["🧑‍🌾🌾👑", "efendi", "🇹🇷 Atatürk'ün sözleri", "Köylü milletin ___sidir"],
+["👩‍🏫👶🌱", "nesil", "🇹🇷 Atatürk'ün sözleri", "Öğretmenler! Yeni ___ sizin eseriniz olacaktır"],
+["🎨💔🩸", "sanat", "🇹🇷 Atatürk'ün sözleri", "___siz kalan bir milletin hayat damarlarından biri kopmuş demektir"],
+["🚢👀👋", "giderler", "🇹🇷 Atatürk'ün sözleri", "Geldikleri gibi ___"],
+["🧑‍🎓🇹🇷🛡️", "istiklal|bağımsızlık", "🇹🇷 Atatürk'ün sözleri", "Birinci vazifen, Türk ___ini, Türk Cumhuriyetini korumaktır"],
+["💪🛠️🤝", "güven", "🇹🇷 Atatürk'ün sözleri", "Türk! Öğün, çalış, ___"],
+["🩺🧑‍⚕️🤲", "hekim|doktor", "🇹🇷 Atatürk'ün sözleri", "Beni Türk ___lerine emanet ediniz"],
+["🏃🧠😇", "ahlaklı", "🇹🇷 Atatürk'ün sözleri", "Sporcunun zeki, çevik ve aynı zamanda ___ını severim"],
+["👧👦✨", "yıldız", "🇹🇷 Atatürk'ün sözleri", "Hepiniz geleceğin bir gülü, ___ı ve ikbal ışığısınız"],
+["🧍⏳🟫", "toprak", "🇹🇷 Atatürk'ün sözleri", "Benim naçiz vücudum elbet bir gün ___ olacaktır"],
+["🗺️🛡️📐", "sathı|satıh", "🇹🇷 Atatürk'ün sözleri", "Hattı müdafaa yoktur, ___ müdafaa vardır"],
+["🇹🇷❗📎", "vatan", "🇹🇷 Atatürk'ün sözleri", "Söz konusu ___ ise gerisi teferruattır"],
+["🌟🧑‍🎓🙏", "gençlik|genç", "🇹🇷 Atatürk'ün sözleri", "Bütün ümidim ___tedir"],
+["🧠⚒️🇹🇷", "çalışkan", "🇹🇷 Atatürk'ün sözleri", "Türk milleti zekidir, Türk milleti ___dır"],
+["🏆🇹🇷📜", "Cumhuriyet", "🇹🇷 Atatürk'ün sözleri", "Benim en büyük eserim ___tir"],
+["👩🌍🏗️", "kadın", "🇹🇷 Atatürk'ün sözleri", "Dünyada gördüğünüz her şey ___ın eseridir"],
+["🕊️⛓️❌", "bağımsızlık|istiklal", "🇹🇷 Atatürk'ün sözleri", "Özgürlük ve ___ benim karakterimdir"],
+["🗳️🎨🚫", "sanatkar|sanatçı", "🇹🇷 Atatürk'ün sözleri", "Hepiniz mebus olabilirsiniz, fakat ___ olamazsınız"]
+];
+const SURE = 20;
+
+function kart(k){
+  const d = document.createElement("div");
+  d.append(el("p", k[2]), el("div", k[0], "emoji"), el("p", k[3], "big"));
+  return d;
+}
+function karistir(a){
+  for(let i = a.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; }
+  return a;
+}
+const app = document.getElementById("app");
+const el = (tag, text, cls) => { const e = document.createElement(tag); if(text!=null) e.textContent = text; if(cls) e.className = cls; return e; };
+const ekran = (...x) => app.replaceChildren(...x);
+const sade = s => s.toLocaleUpperCase("tr").replace(/İ/g,"I").normalize("NFD").replace(/[^A-Z0-9]/g,"");
+const buton = (t, f) => { const b = el("button", t); b.onclick = f; return b; };
+
+let db, fark = 0;
+const simdi = () => Date.now() + fark;
+const siralama = players => Object.values(players || {}).sort((a,b) => b.score - a.score);
+function tablo(players, n){
+  const o = el("ol");
+  siralama(players).slice(0,n).forEach(p => o.append(el("li", p.name + ": " + p.score)));
+  return o;
+}
+
+/* ---------- SUNUCU (tahta/projeksiyon) ---------- */
+function sunucu(){
+  const kod = String(Math.floor(1000 + Math.random()*9000));
+  const oda = db.ref("diji/rooms/emoji-" + kod);
+  let v = {state:{phase:"lobi", q:0}}, sayac;
+  const secim = el("select");
+  [20,40,60,100].forEach(n => { const o = el("option", n + " soru"); o.value = n; secim.append(o); });
+  oda.set(v);
+  const adres = location.href.split("?")[0] + "?oda=" + kod;
+
+  const basla = q => oda.child("state").set({phase:"soru", q, start:simdi()});
+  function bitir(){
+    const {phase, q} = v.state;
+    if(phase !== "soru") return;
+    v.state.phase = "sonuc";
+    const g = {"state/phase":"sonuc"};
+    Object.entries((v.answers || {})[q] || {}).forEach(([id,a]) => {
+      if(v.players[id]) g["players/"+id+"/score"] = v.players[id].score + a.pts;
+    });
+    oda.update(g);
+  }
+  function ciz(){
+    const {phase, q, start} = v.state;
+    const oyuncu = Object.values(v.players || {});
+    const dogru = Object.keys((v.answers || {})[q] || {}).length;
+    clearInterval(sayac);
+    if(phase === "lobi"){
+      const qr = el("div"); qr.id = "qr";
+      const liste = el("div");
+      oyuncu.forEach(p => liste.append(el("span", p.name, "chip")));
+      ekran(el("h1","Emoji Bulmaca"), qr, el("p","Oda kodu: " + kod, "big"), el("p", adres),
+            el("p", oyuncu.length + " oyuncu"), liste, secim, buton("Oyunu başlat", () => oyuncu.length && oda.update({sira:karistir([...HAVUZ.keys()]).slice(0, +secim.value), state:{phase:"soru", q:0, start:simdi()}})));
+      new QRCode(qr, {text:adres, width:240, height:240});
+    } else if(phase === "soru"){
+      const t = el("p","", "big");
+      ekran(el("p","Soru " + (q+1) + " / " + v.sira.length), kart(HAVUZ[v.sira[q]]), t,
+            el("p", dogru + " / " + oyuncu.length + " doğru bildi"), buton("Soruyu bitir", bitir));
+      const say = () => {
+        const kalan = Math.ceil(SURE - (simdi()-start)/1000);
+        t.textContent = Math.max(kalan,0) + " sn";
+        if(kalan <= 0 || (oyuncu.length && dogru >= oyuncu.length)) setTimeout(bitir, 600);
+      };
+      say(); sayac = setInterval(say, 500);
+    } else {
+      const son = q === v.sira.length - 1;
+      ekran(el("h2", son ? "🏆 Final sıralaması" : "Cevap: " + HAVUZ[v.sira[q]][1].split("|")[0]),
+            son ? el("p","Son cevap: " + HAVUZ[v.sira[q]][1].split("|")[0]) : kart(HAVUZ[v.sira[q]]),
+            tablo(v.players, son ? 100 : 5),
+            son ? el("p","Tebrikler!") : buton("Sonraki soru", () => basla(q+1)));
+    }
+  }
+  oda.on("value", s => { if(s.val() && s.val().state){ v = s.val(); ciz(); } });
+}
+
+/* ---------- OYUNCU (telefon) ---------- */
+function oyuncu(kod){
+  const oda = db.ref("diji/rooms/emoji-" + kod);
+  const ad = el("input"); ad.placeholder = "Takma adın"; ad.maxLength = 15;
+  const uyari = el("p");
+  ekran(el("h1","Oyuna katıl"), ad, buton("Katıl", async () => {
+    const name = ad.value.trim();
+    if(!name) return uyari.textContent = "Bir takma ad yaz.";
+    const s = (await oda.get()).val();
+    if(!s) return uyari.textContent = "Oda bulunamadı. QR kodu tekrar okut.";
+    if(Object.values(s.players || {}).some(p => sade(p.name) === sade(name)))
+      return uyari.textContent = "Bu takma ad alınmış, başka bir tane seç.";
+    const ben = oda.child("players").push({name, score:0});
+    oyna(oda, ben.key);
+  }), uyari);
+}
+function oyna(oda, id){
+  let cizilen = "";
+  oda.on("value", s => {
+    const v = s.val(); if(!v) return;
+    const {phase, q, start} = v.state;
+    const cevap = ((v.answers || {})[q] || {})[id];
+    const anahtar = phase + q + !!cevap;
+    if(anahtar === cizilen) return;   // yazarken ekran yenilenmesin
+    cizilen = anahtar;
+    const ben = v.players[id];
+    if(phase === "lobi") return ekran(el("h2","Katıldın, " + ben.name), el("p","Oyunun başlamasını bekle."));
+    if(phase === "sonuc"){
+      const sira = siralama(v.players).findIndex(p => p.name === ben.name) + 1;
+      return ekran(el("h2", cevap ? "✅ +" + cevap.pts + " puan" : "❌ Bu soruyu kaçırdın"),
+                   el("p", ben.score + " puan, " + sira + ". sıradasın", "big"));
+    }
+    if(cevap) return ekran(el("h2","✅ Doğru!"), el("p","Diğerleri bekleniyor."));
+    const i = el("input"); i.placeholder = "Tahminin"; i.autocomplete = "off";
+    const m = el("p");
+    const gonder = () => {
+      const gecen = (simdi()-start)/1000;
+      if(gecen > SURE) return m.textContent = "Süre doldu.";
+      if(!HAVUZ[v.sira[q]][1].split("|").some(c => sade(c) === sade(i.value))) return m.textContent = "Olmadı, tekrar dene.";
+      oda.child("answers/" + q + "/" + id).set({pts: Math.round(1000 - 500*Math.max(gecen,0)/SURE)});
+    };
+    i.onkeydown = e => { if(e.key === "Enter") gonder(); };
+    ekran(el("p","Soru " + (q+1)), kart(HAVUZ[v.sira[q]]), i, buton("Tahmin et", gonder), m);
+  });
+}
+
+/* ---------- BAŞLANGIÇ ---------- */
+if(firebaseConfig.databaseURL === "BURAYA"){
+  ekran(el("h2","Kurulum gerekli"), el("p","Dosyadaki firebaseConfig alanına kendi Firebase ayarlarını yapıştır."));
+} else {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database();
+  db.ref(".info/serverTimeOffset").on("value", s => fark = s.val() || 0);
+  const kod = new URLSearchParams(location.search).get("oda");
+  kod ? oyuncu(kod) : ekran(el("h1","Emoji Bulmaca"), buton("Oyun kur (sunucu)", sunucu));
+}
+</script>
+</body>
+</html>
